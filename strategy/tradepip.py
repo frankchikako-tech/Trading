@@ -10,20 +10,30 @@ class MartingaleStrategy:
         self.current_stake = initial_stake
         self.step = 1
         self.max_steps = max_steps
+        self.wins = 0
+        self.losses = 0
 
     def trade(self, result):
         if result == 'loss':
             self.capital -= self.current_stake
+            self.losses += 1
             if self.step < self.max_steps:
                 self.current_stake *= 2
                 self.step += 1
         elif result == 'win':
             self.capital += self.current_stake
+            self.wins += 1
             self.current_stake = self.initial_stake
             self.step = 1
 
     def status(self):
         return f"Capital: {self.capital} | Stake: {self.current_stake} | Step: {self.step}"
+    
+    def get_winning_rate(self):
+        total_trades = self.wins + self.losses
+        if total_trades == 0:
+            return 0
+        return (self.wins / total_trades) * 100
 
 # ------------------- INDICATORS -------------------
 def calculate_rsi(prices, period=14):
@@ -66,7 +76,7 @@ def get_trade_signal(rsi, macd_hist, boj_signal):
 
 # ------------------- BACKTEST -------------------
 def backtest_forex(strategy, symbol="EURUSD=X", start_date="2025-01-01", end_date="2025-12-31",
-                   timeframe="4h", tp_pips=50, sl_pips=50):
+                   timeframe="1h", tp_pips=50, sl_pips=50):
     print(f"Downloading {symbol} historical data ({timeframe}) from {start_date} to {end_date}...")
     data = yf.download(symbol, start=start_date, end=end_date, interval=timeframe)
     
@@ -121,14 +131,20 @@ def backtest_forex(strategy, symbol="EURUSD=X", start_date="2025-01-01", end_dat
             result = None
 
         # ---- Print trade info ----
-        print(f"Date: {data.index[i].date()} | RSI: {rsi_value:.2f} | MACD Hist: {macd_hist:.5f} | BOJ: {boj_signal} | Decision: {decision} | Result: {result}")
-        print(strategy.status())
-        print("-"*60)
+        if decision in ["BUY", "SELL"] and result in ["win", "loss"]:
+            print(f"Date: {data.index[i].date()} | RSI: {rsi_value:.2f} | MACD Hist: {macd_hist:.5f} | BOJ: {boj_signal} | Decision: {decision} | Result: {result}")
+            print(strategy.status())
+            print("-"*60)
 
     print("\nBacktesting finished.")
+    total_trades = strategy.wins + strategy.losses
+    print(f"Total Trades: {total_trades}")
+    print(f"Wins: {strategy.wins}")
+    print(f"Losses: {strategy.losses}")
+    print(f"Winning Rate: {strategy.get_winning_rate():.2f}%")
     print(f"Final capital: {strategy.capital}")
 
 # ------------------- RUN BACKTEST -------------------
 if __name__ == "__main__":
     strategy = MartingaleStrategy(initial_capital=1000, initial_stake=1)
-    backtest_forex(strategy, start_date="2025-01-01", end_date="2025-12-31", timeframe="4h", tp_pips=50, sl_pips=50)
+    backtest_forex(strategy, start_date="2025-01-01", end_date="2025-12-31", timeframe="1h", tp_pips=50, sl_pips=50)
